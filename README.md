@@ -34,11 +34,41 @@ src/wasp_ingestion/        Ingestion and validation code
 ```bash
 make bootstrap
 make ingest-sample
+make run-etl
 ```
 
 This will validate sample events against `contracts/raw_events.schema.json` and write valid rows into:
 
 `data/raw/ingestion_date=YYYY-MM-DD/raw_events.jsonl`
+
+Then incremental ETL will produce:
+
+- `data/bronze/events.jsonl`
+- `data/silver/events_clean.jsonl`
+- `data/gold/daily_line_kpis.jsonl`
+- `metrics/baseline-latest.json`
+- `metrics/run-history.jsonl`
+
+## Milestone 2 behavior (incremental, idempotent, retry-safe)
+
+- **Incremental bronze ingestion:** raw input files are tracked in `data/state/bronze_manifest.json` using file hashes.
+- **Idempotent merge semantics:** bronze and silver rows are keyed by `event_id`; reruns update or preserve rows without duplication.
+- **Retry-safe runs:** if a task fails and reruns, already-processed raw files are skipped unless content changed.
+- **Deterministic gold rebuild:** gold aggregates are rebuilt from silver each run to avoid partial aggregate drift.
+
+## Orchestrator-friendly entrypoints
+
+```bash
+scripts/run_incremental_etl.sh
+scripts/backfill.sh 2026-12-01 2026-12-04
+```
+
+Equivalent Make targets:
+
+```bash
+make run-etl
+make backfill START_DATE=2026-12-01 END_DATE=2026-12-04
+```
 
 ## Core design principles
 
@@ -49,7 +79,6 @@ This will validate sample events against `contracts/raw_events.schema.json` and 
 
 ## Planned next milestones
 
-- Milestone 2: Incremental ETL/ELT and orchestrated runs
 - Milestone 3: Data quality dashboards and PII controls
 - Milestone 4: Performance and cost benchmarks
 - Milestone 5: Curated marts and trusted business metrics

@@ -1,0 +1,194 @@
+import hashlib
+import json
+import time
+from collections import defaultdict
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+from src.wasp_pipeline.storage import read_json, read_jsonl, write_json, write_jsonl
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as infile:
+        for chunk in iter(lambda: infile.read(8192), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _iter_raw_files(raw_root: Path) -> List[Path]:
+    if not raw_root.exists():
+        return []
+    return sorted(raw_root.glob("ingestion_date=*/raw_events.jsonl"))
+
+
+def _date_in_range(date_str: str, start: Optional[date], end: Optional[date]) -> bool:
+    value = datetime.strptime(date_str, "%Y-%m-%d").date()
+    if start and value < start:
+        return False
+    if end and value > end:
+        return False
+    return True
+
+
+def _upsert_by_key(existing_rows: List[dict], new_rows: List[dict], key: str) -> Tuple[List[dict], int]:
+    merged: Dict[str, dict] = {row[key]: row for row in existing_rows}
+    updates = 0
+    for row in new_rows:
+        if row[key] in merged:
+            updates += 1
+        merged[row[key]] = row
+    return list(merged.values()), updates
+
+
+def run_incremental_etl(
+    data_root: Path,
+    metrics_path: Path,
+    history_path: Path,
+    backfill_start: Optional[date] = None,
+    backfill_end: Optional[date] = None,
+) -> Dict:
+    run_started = time.perf_counter()
+    run_started_at = datetime.now(timezone.utc).isoformat()
+
+    raw_root = data_root / "raw"
+    bronze_path = data_root / "bronze" / "events.jsonl"
+    silver_path = data_root / "silver" / "events_clean.jsonl"
+    gold_path = data_root / "gold" / "daily_line_kpis.jsonl"
+    state_root = data_root / "state"
+    bronze_manifest_path = state_root / "bronze_manifest.json"
+
+    bronze_manifest = read_json(bronze_manifest_path)
+    processed_files: Dict[str, str] = bronze_manifest.get("processed_files", {})
+
+    bronze_existing = read_jsonl(bronze_path)
+    silver_existing = read_jsonl(silver_path)
+    gold_existing = read_jsonl(gold_path)
+
+    raw_files = _iter_raw_files(raw_root)
+    new_bronze_rows: List[dict] = []
+    raw_files_considered = 0
+    raw_files_skipped = 0
+    invalid_records = 0
+
+    for raw_file in raw_files:
+        ingestion_date = raw_file.parent.name.split("=", 1)[1]
+        if not _date_in_range(ingestion_date, backfill_start, backfill_end):
+            continue
+        raw_files_considered += 1
+        file_hash = _sha256(raw_file)
+        manifest_key = str(raw_file.relative_to(data_root))
+        if processed_files.get(manifest_key) == file_hash:
+            raw_files_skipped += 1
+            continue
+
+        rows = read_jsonl(raw_file)
+        for row in rows:
+            # Protect retry behavior by enforcing event_id presence.
+            if "event_id" not in row:
+                invalid_records += 1
+                continue
+            row["ingestion_date"] = ingestion_date
+            new_bronze_rows.append(row)
+        processed_files[manifest_key] = file_hash
+
+    bronze_merged, bronze_updates = _upsert_by_key(bronze_existing, new_bronze_rows, "event_id")
+    write_jsonl(bronze_path, sorted(bronze_merged, key=lambda row: row["event_id"]))
+    write_json(bronze_manifest_path, {"processed_files": processed_files})
+
+    silver_updates = 0
+    gold_rows: List[dict] = read_jsonl(gold_path)
+    silver_merged = silver_existing
+    if new_bronze_rows:
+        silver_new_rows: List[dict] = []
+        for row in bronze_merged:
+            event_ts = row["event_ts"]
+            event_dt = datetime.fromisoformat(event_ts.replace("Z", "+00:00"))
+            silver_new_rows.append(
+                {
+                    "event_id": row["event_id"],
+                    "event_ts": event_ts,
+                    "event_date": event_dt.date().isoformat(),
+                    "event_hour_utc": event_dt.strftime("%Y-%m-%dT%H:00:00Z"),
+                    "facility_id": row["facility_id"],
+                    "line_id": row["line_id"],
+                    "machine_id": row["machine_id"],
+                    "event_type": row["event_type"],
+                    "sku_id": row["sku_id"],
+                    "units": row["units"],
+                    "status": row["status"],
+                    "error_code": row.get("error_code"),
+                    "operator_id_hashed": row.get("operator_id_hashed"),
+                    "is_defect": 1 if row["event_type"] == "defect_event" else 0,
+                    "is_downtime_event": 1 if row["event_type"] in {"downtime_start", "downtime_end"} else 0,
+                }
+            )
+
+        silver_merged, silver_updates = _upsert_by_key(silver_existing, silver_new_rows, "event_id")
+        write_jsonl(silver_path, sorted(silver_merged, key=lambda row: row["event_id"]))
+
+        gold_aggregates: Dict[str, dict] = defaultdict(
+            lambda: {
+                "event_date": "",
+                "facility_id": "",
+                "line_id": "",
+                "throughput_units": 0,
+                "defect_events": 0,
+                "downtime_events": 0,
+                "total_events": 0,
+                "defect_rate": 0.0,
+            }
+        )
+        for row in silver_merged:
+            key = f"{row['event_date']}|{row['facility_id']}|{row['line_id']}"
+            target = gold_aggregates[key]
+            target["event_date"] = row["event_date"]
+            target["facility_id"] = row["facility_id"]
+            target["line_id"] = row["line_id"]
+            target["throughput_units"] += int(row["units"])
+            target["defect_events"] += int(row["is_defect"])
+            target["downtime_events"] += int(row["is_downtime_event"])
+            target["total_events"] += 1
+
+        gold_rows = []
+        for key in sorted(gold_aggregates.keys()):
+            row = gold_aggregates[key]
+            if row["total_events"] > 0:
+                row["defect_rate"] = round(row["defect_events"] / row["total_events"], 4)
+            gold_rows.append(row)
+
+        # Gold is rebuilt deterministically from silver each run to avoid partial-aggregation drift.
+        del gold_existing
+        write_jsonl(gold_path, gold_rows)
+
+    elapsed_seconds = time.perf_counter() - run_started
+    bronze_new = len(new_bronze_rows)
+    throughput_rows_per_second = round(bronze_new / elapsed_seconds, 2) if elapsed_seconds > 0 else 0.0
+
+    metrics = {
+        "run_started_at_utc": run_started_at,
+        "run_type": "backfill" if backfill_start or backfill_end else "incremental",
+        "raw_files_considered": raw_files_considered,
+        "raw_files_skipped_no_change": raw_files_skipped,
+        "bronze_new_rows": bronze_new,
+        "bronze_total_rows": len(bronze_merged),
+        "bronze_updates_on_existing_keys": bronze_updates,
+        "silver_total_rows": len(silver_merged),
+        "silver_updates_on_existing_keys": silver_updates,
+        "gold_total_rows": len(gold_rows),
+        "invalid_records_skipped": invalid_records,
+        "latency_seconds": round(elapsed_seconds, 4),
+        "throughput_rows_per_second": throughput_rows_per_second,
+        "data_quality": {
+            "expected_rows_from_new_files": bronze_new + invalid_records,
+            "accepted_rows_from_new_files": bronze_new,
+            "rejected_rows_from_new_files": invalid_records,
+        },
+    }
+
+    write_json(metrics_path, metrics)
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    with history_path.open("a", encoding="utf-8") as hist:
+        hist.write(json.dumps(metrics, sort_keys=True) + "\n")
+    return metrics

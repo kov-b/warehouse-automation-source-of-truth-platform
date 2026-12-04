@@ -1,0 +1,20 @@
+{
+  "bronze_new_rows": 3,
+  "bronze_total_rows": 3,
+  "bronze_updates_on_existing_keys": 0,
+  "data_quality": {
+    "accepted_rows_from_new_files": 3,
+    "expected_rows_from_new_files": 3,
+    "rejected_rows_from_new_files": 0
+  },
+  "gold_total_rows": 1,
+  "invalid_records_skipped": 0,
+  "latency_seconds": 0.0025,
+  "raw_files_considered": 1,
+  "raw_files_skipped_no_change": 0,
+  "run_started_at_utc": "2026-12-04T22:22:36.087748+00:00",
+  "run_type": "incremental",
+  "silver_total_rows": 3,
+  "silver_updates_on_existing_keys": 0,
+  "throughput_rows_per_second": 1191.44
+}

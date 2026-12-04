@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WASP Raw Automation Event v1",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_ts",
+    "facility_id",
+    "line_id",
+    "machine_id",
+    "event_type",
+    "sku_id",
+    "units",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 8
+    },
+    "event_ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "facility_id": {
+      "type": "string",
+      "pattern": "^FC-[A-Z0-9]+$"
+    },
+    "line_id": {
+      "type": "string",
+      "minLength": 2
+    },
+    "machine_id": {
+      "type": "string",
+      "minLength": 2
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "throughput_tick",
+        "defect_event",
+        "downtime_start",
+        "downtime_end"
+      ]
+    },
+    "sku_id": {
+      "type": "string",
+      "minLength": 2
+    },
+    "units": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "warning",
+        "error"
+      ]
+    },
+    "error_code": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "operator_id_hashed": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

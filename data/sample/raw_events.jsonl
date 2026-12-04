@@ -1,0 +1,3 @@
+{"event_id":"evt-000001","event_ts":"2026-12-04T22:00:00Z","facility_id":"FC-AB12","line_id":"L1","machine_id":"M-01","event_type":"throughput_tick","sku_id":"SKU-100","units":42,"status":"ok","error_code":null,"operator_id_hashed":"h_8abf31"}
+{"event_id":"evt-000002","event_ts":"2026-12-04T22:00:03Z","facility_id":"FC-AB12","line_id":"L1","machine_id":"M-01","event_type":"defect_event","sku_id":"SKU-100","units":1,"status":"warning","error_code":"DEF-17","operator_id_hashed":"h_8abf31"}
+{"event_id":"evt-000003","event_ts":"2026-12-04T22:00:05Z","facility_id":"FC-AB12","line_id":"L1","machine_id":"M-01","event_type":"downtime_start","sku_id":"SKU-100","units":0,"status":"error","error_code":"DT-01","operator_id_hashed":"h_8abf31"}

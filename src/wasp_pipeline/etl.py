@@ -6,6 +6,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from src.wasp_ingestion.contracts import build_validator
+from src.wasp_pipeline.quality import run_quality_checks
 from src.wasp_pipeline.storage import read_json, read_jsonl, write_json, write_jsonl
 
 
@@ -44,10 +46,14 @@ def _upsert_by_key(existing_rows: List[dict], new_rows: List[dict], key: str) ->
 
 def run_incremental_etl(
     data_root: Path,
+    schema_path: Path,
     metrics_path: Path,
     history_path: Path,
+    quality_metrics_path: Optional[Path] = None,
+    security_metrics_path: Optional[Path] = None,
     backfill_start: Optional[date] = None,
     backfill_end: Optional[date] = None,
+    fail_on_quality: bool = True,
 ) -> Dict:
     run_started = time.perf_counter()
     run_started_at = datetime.now(timezone.utc).isoformat()
@@ -115,11 +121,16 @@ def run_incremental_etl(
                     "line_id": row["line_id"],
                     "machine_id": row["machine_id"],
                     "event_type": row["event_type"],
-                    "sku_id": row["sku_id"],
+                    # Keep masked SKU token in curated layer as a governance example.
+                    "sku_id_masked": f"sku***{row['sku_id'][-2:]}",
                     "units": row["units"],
                     "status": row["status"],
                     "error_code": row.get("error_code"),
-                    "operator_id_hashed": row.get("operator_id_hashed"),
+                    "operator_id_masked": (
+                        f"op***{str(row.get('operator_id_hashed') or '')[-4:]}"
+                        if row.get("operator_id_hashed")
+                        else None
+                    ),
                     "is_defect": 1 if row["event_type"] == "defect_event" else 0,
                     "is_downtime_event": 1 if row["event_type"] in {"downtime_start", "downtime_end"} else 0,
                 }
@@ -165,6 +176,41 @@ def run_incremental_etl(
     elapsed_seconds = time.perf_counter() - run_started
     bronze_new = len(new_bronze_rows)
     throughput_rows_per_second = round(bronze_new / elapsed_seconds, 2) if elapsed_seconds > 0 else 0.0
+    quality_results = run_quality_checks(
+        incoming_rows=new_bronze_rows,
+        bronze_rows=bronze_merged,
+        silver_rows=silver_merged,
+        raw_schema_validator=build_validator(schema_path),
+    )
+    security_metrics = {
+        "silver_rows_with_masked_operator_id": sum(
+            1 for row in silver_merged if row.get("operator_id_masked")
+        ),
+        "silver_rows_with_masked_sku_id": sum(
+            1 for row in silver_merged if row.get("sku_id_masked")
+        ),
+        "silver_total_rows": len(silver_merged),
+    }
+    security_metrics["operator_masking_coverage_pct"] = (
+        round(
+            100.0
+            * security_metrics["silver_rows_with_masked_operator_id"]
+            / security_metrics["silver_total_rows"],
+            2,
+        )
+        if security_metrics["silver_total_rows"] > 0
+        else 0.0
+    )
+    security_metrics["sku_masking_coverage_pct"] = (
+        round(
+            100.0
+            * security_metrics["silver_rows_with_masked_sku_id"]
+            / security_metrics["silver_total_rows"],
+            2,
+        )
+        if security_metrics["silver_total_rows"] > 0
+        else 0.0
+    )
 
     metrics = {
         "run_started_at_utc": run_started_at,
@@ -185,10 +231,38 @@ def run_incremental_etl(
             "accepted_rows_from_new_files": bronze_new,
             "rejected_rows_from_new_files": invalid_records,
         },
+        "quality_checks": quality_results,
+        "security_metrics": security_metrics,
     }
 
+    if fail_on_quality:
+        metrics["run_status"] = "failed" if quality_results["status"] == "failed" else "passed"
+    else:
+        metrics["run_status"] = "passed_with_warnings" if quality_results["status"] == "failed" else "passed"
+
     write_json(metrics_path, metrics)
+    if quality_metrics_path is not None:
+        write_json(
+            quality_metrics_path,
+            {
+                "run_started_at_utc": run_started_at,
+                "run_status": metrics["run_status"],
+                **quality_results,
+            },
+        )
+    if security_metrics_path is not None:
+        write_json(
+            security_metrics_path,
+            {
+                "run_started_at_utc": run_started_at,
+                "run_status": metrics["run_status"],
+                **security_metrics,
+            },
+        )
     history_path.parent.mkdir(parents=True, exist_ok=True)
     with history_path.open("a", encoding="utf-8") as hist:
         hist.write(json.dumps(metrics, sort_keys=True) + "\n")
+    if fail_on_quality and quality_results["status"] == "failed":
+        failed_list = ",".join(quality_results["failed_checks"])
+        raise RuntimeError(f"Quality checks failed: {failed_list}")
     return metrics

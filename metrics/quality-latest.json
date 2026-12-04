@@ -1,0 +1,35 @@
+{
+  "checks": {
+    "completeness": {
+      "failed": false,
+      "missing_by_field": {
+        "event_date": 0,
+        "event_id": 0,
+        "event_ts": 0,
+        "event_type": 0,
+        "facility_id": 0,
+        "line_id": 0,
+        "machine_id": 0,
+        "status": 0,
+        "units": 0
+      },
+      "missing_rows": 0
+    },
+    "schema_validation": {
+      "failed": false,
+      "invalid_rows": 0,
+      "valid_rows": 3,
+      "validated_rows": 3
+    },
+    "uniqueness_event_id": {
+      "duplicate_event_ids_bronze": 0,
+      "duplicate_event_ids_incoming": 0,
+      "duplicate_event_ids_silver": 0,
+      "failed": false
+    }
+  },
+  "failed_checks": [],
+  "run_started_at_utc": "2026-12-04T22:25:39.575782+00:00",
+  "run_status": "passed",
+  "status": "passed"
+}

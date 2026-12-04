@@ -9,12 +9,53 @@
   },
   "gold_total_rows": 1,
   "invalid_records_skipped": 0,
-  "latency_seconds": 0.0025,
+  "latency_seconds": 0.0022,
+  "quality_checks": {
+    "checks": {
+      "completeness": {
+        "failed": false,
+        "missing_by_field": {
+          "event_date": 0,
+          "event_id": 0,
+          "event_ts": 0,
+          "event_type": 0,
+          "facility_id": 0,
+          "line_id": 0,
+          "machine_id": 0,
+          "status": 0,
+          "units": 0
+        },
+        "missing_rows": 0
+      },
+      "schema_validation": {
+        "failed": false,
+        "invalid_rows": 0,
+        "valid_rows": 3,
+        "validated_rows": 3
+      },
+      "uniqueness_event_id": {
+        "duplicate_event_ids_bronze": 0,
+        "duplicate_event_ids_incoming": 0,
+        "duplicate_event_ids_silver": 0,
+        "failed": false
+      }
+    },
+    "failed_checks": [],
+    "status": "passed"
+  },
   "raw_files_considered": 1,
   "raw_files_skipped_no_change": 0,
-  "run_started_at_utc": "2026-12-04T22:22:36.087748+00:00",
+  "run_started_at_utc": "2026-12-04T22:25:39.393363+00:00",
+  "run_status": "passed",
   "run_type": "incremental",
+  "security_metrics": {
+    "operator_masking_coverage_pct": 100.0,
+    "silver_rows_with_masked_operator_id": 3,
+    "silver_rows_with_masked_sku_id": 3,
+    "silver_total_rows": 3,
+    "sku_masking_coverage_pct": 100.0
+  },
   "silver_total_rows": 3,
   "silver_updates_on_existing_keys": 0,
-  "throughput_rows_per_second": 1191.44
+  "throughput_rows_per_second": 1384.32
 }

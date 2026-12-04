@@ -48,6 +48,8 @@ Then incremental ETL will produce:
 - `data/gold/daily_line_kpis.jsonl`
 - `metrics/baseline-latest.json`
 - `metrics/run-history.jsonl`
+- `metrics/quality-latest.json`
+- `metrics/security-latest.json`
 
 ## Milestone 2 behavior (incremental, idempotent, retry-safe)
 
@@ -55,6 +57,20 @@ Then incremental ETL will produce:
 - **Idempotent merge semantics:** bronze and silver rows are keyed by `event_id`; reruns update or preserve rows without duplication.
 - **Retry-safe runs:** if a task fails and reruns, already-processed raw files are skipped unless content changed.
 - **Deterministic gold rebuild:** gold aggregates are rebuilt from silver each run to avoid partial aggregate drift.
+
+## Milestone 3 quality and security controls
+
+- **Automated quality checks:** completeness, event_id uniqueness, and schema validation summary.
+- **Fail/report behavior:** ETL fails fast on quality errors by default; optional warning mode via:
+
+```bash
+.venv/bin/python -m src.wasp_pipeline.run_etl --allow-quality-warnings
+```
+
+- **Governance artifacts:**
+  - `docs/pii-policy.md`
+  - `docs/access-role-matrix.md`
+  - `docs/milestone-3-quality-security.md`
 
 ## Orchestrator-friendly entrypoints
 
@@ -79,7 +95,6 @@ make backfill START_DATE=2026-12-01 END_DATE=2026-12-04
 
 ## Planned next milestones
 
-- Milestone 3: Data quality dashboards and PII controls
 - Milestone 4: Performance and cost benchmarks
 - Milestone 5: Curated marts and trusted business metrics
 - Milestone 6: Monitoring, SLOs, and incident runbooks

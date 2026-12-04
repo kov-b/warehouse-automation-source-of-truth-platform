@@ -1,6 +1,6 @@
 {
   "operator_masking_coverage_pct": 100.0,
-  "run_started_at_utc": "2026-12-04T22:28:38.147569+00:00",
+  "run_started_at_utc": "2026-12-04T22:30:31.557625+00:00",
   "run_status": "passed",
   "silver_rows_with_masked_operator_id": 3,
   "silver_rows_with_masked_sku_id": 3,

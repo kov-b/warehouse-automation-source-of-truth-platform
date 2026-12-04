@@ -9,7 +9,7 @@
   },
   "gold_total_rows": 1,
   "invalid_records_skipped": 0,
-  "latency_seconds": 0.0024,
+  "latency_seconds": 0.0036,
   "optimization_mode": "optimized",
   "quality_checks": {
     "checks": {
@@ -46,7 +46,7 @@
   },
   "raw_files_considered": 1,
   "raw_files_skipped_no_change": 1,
-  "run_started_at_utc": "2026-12-04T22:28:38.147569+00:00",
+  "run_started_at_utc": "2026-12-04T22:30:31.557625+00:00",
   "run_status": "passed",
   "run_type": "incremental",
   "security_metrics": {

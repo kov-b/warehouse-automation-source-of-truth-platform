@@ -35,6 +35,7 @@ src/wasp_ingestion/        Ingestion and validation code
 make bootstrap
 make ingest-sample
 make run-etl
+make build-kpis
 make benchmark
 ```
 
@@ -52,6 +53,7 @@ Then incremental ETL will produce:
 - `metrics/quality-latest.json`
 - `metrics/security-latest.json`
 - `metrics/benchmark-m4.json`
+- `metrics/kpi-summary.json`
 
 ## Milestone 2 behavior (incremental, idempotent, retry-safe)
 
@@ -81,12 +83,26 @@ Then incremental ETL will produce:
 - **Benchmark script:** `scripts/run_benchmark.sh [rows] [partitions]`
 - **Benchmark documentation:** `docs/milestone-4-performance-cost.md`
 
+## Milestone 5 consumer analytics
+
+- Canonical KPI logic: `sql/trusted-kpi-queries.sql`
+- KPI summary artifact: `metrics/kpi-summary.json`
+- Consumer docs: `docs/milestone-5-consumer-analytics.md`
+
+## Milestone 6 production readiness
+
+- SLA/SLO targets: `docs/slo-sla.md`
+- Alerting strategy: `docs/alerting-strategy.md`
+- Incident runbook: `docs/incident-runbook.md`
+- Postmortem template: `docs/postmortem-template.md`
+
 ## Orchestrator-friendly entrypoints
 
 ```bash
 scripts/run_incremental_etl.sh
 scripts/backfill.sh 2026-12-01 2026-12-04
 scripts/run_benchmark.sh 20000 4
+scripts/build_kpis.sh
 ```
 
 Equivalent Make targets:
@@ -95,7 +111,16 @@ Equivalent Make targets:
 make run-etl
 make backfill START_DATE=2026-12-01 END_DATE=2026-12-04
 make benchmark
+make build-kpis
 ```
+
+## Demo: measurable outputs already available
+
+After running `make ingest-sample && make run-etl && make build-kpis`, you can immediately inspect:
+
+- **KPI summary** in `metrics/kpi-summary.json` (throughput, defect rate, downtime event rate)
+- **Quality/security health** in `metrics/quality-latest.json` and `metrics/security-latest.json`
+- **Performance/cost benchmark** in `metrics/benchmark-m4.json` (baseline vs optimized comparisons)
 
 ## Core design principles
 
@@ -106,5 +131,4 @@ make benchmark
 
 ## Planned next milestones
 
-- Milestone 5: Curated marts and trusted business metrics
-- Milestone 6: Monitoring, SLOs, and incident runbooks
+- Ongoing: expand KPI catalog and production integrations

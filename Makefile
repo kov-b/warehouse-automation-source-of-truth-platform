@@ -3,7 +3,7 @@ VENV ?= .venv
 PIP := $(VENV)/bin/pip
 PY := $(VENV)/bin/python
 
-.PHONY: bootstrap ingest-sample run-etl backfill benchmark clean
+.PHONY: bootstrap ingest-sample run-etl backfill benchmark build-kpis clean
 
 bootstrap:
 	$(PYTHON) -m venv $(VENV)
@@ -42,6 +42,11 @@ benchmark:
 		--rows 20000 \
 		--partitions 4 \
 		--output metrics/benchmark-m4.json
+
+build-kpis:
+	$(PY) -m src.wasp_pipeline.analytics \
+		--data-root data \
+		--output metrics/kpi-summary.json
 
 clean:
 	rm -rf $(VENV) data/raw data/bronze data/silver data/gold data/state data/benchmark metrics

@@ -1,0 +1,46 @@
+name: CI Smoke
+
+on:
+  push:
+    branches:
+      - main
+      - "cursor/**"
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Compile Python packages
+        run: .venv/bin/python -m compileall src
+
+      - name: Smoke ingest + ETL + KPI build
+        run: |
+          .venv/bin/python -m src.wasp_ingestion.ingest_raw \
+            --input data/sample/raw_events.jsonl \
+            --schema contracts/raw_events.schema.json \
+            --output-root data/raw
+          .venv/bin/python -m src.wasp_pipeline.run_etl \
+            --data-root data \
+            --metrics-path metrics/ci-latest.json \
+            --history-path metrics/ci-run-history.jsonl \
+            --quality-metrics-path metrics/ci-quality-latest.json \
+            --security-metrics-path metrics/ci-security-latest.json \
+            --optimization-mode optimized
+          .venv/bin/python -m src.wasp_pipeline.analytics \
+            --data-root data \
+            --output metrics/ci-kpi-summary.json

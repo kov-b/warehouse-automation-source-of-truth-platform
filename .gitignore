@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+.pytest_cache/
 data/raw/
 data/bronze/
 data/silver/
@@ -10,3 +11,5 @@ data/state/
 data/benchmark/
 data/benchmark-source-raw/
 metrics/bench-temp/
+metrics/ci-*.json
+metrics/ci-run-history.jsonl

@@ -54,6 +54,7 @@ def run_incremental_etl(
     backfill_start: Optional[date] = None,
     backfill_end: Optional[date] = None,
     fail_on_quality: bool = True,
+    optimization_mode: str = "optimized",
 ) -> Dict:
     run_started = time.perf_counter()
     run_started_at = datetime.now(timezone.utc).isoformat()
@@ -85,7 +86,7 @@ def run_incremental_etl(
         raw_files_considered += 1
         file_hash = _sha256(raw_file)
         manifest_key = str(raw_file.relative_to(data_root))
-        if processed_files.get(manifest_key) == file_hash:
+        if optimization_mode == "optimized" and processed_files.get(manifest_key) == file_hash:
             raw_files_skipped += 1
             continue
 
@@ -106,7 +107,8 @@ def run_incremental_etl(
     silver_updates = 0
     gold_rows: List[dict] = read_jsonl(gold_path)
     silver_merged = silver_existing
-    if new_bronze_rows:
+    should_rebuild_curated = bool(new_bronze_rows) or optimization_mode == "baseline"
+    if should_rebuild_curated:
         silver_new_rows: List[dict] = []
         for row in bronze_merged:
             event_ts = row["event_ts"]
@@ -233,6 +235,7 @@ def run_incremental_etl(
         },
         "quality_checks": quality_results,
         "security_metrics": security_metrics,
+        "optimization_mode": optimization_mode,
     }
 
     if fail_on_quality:

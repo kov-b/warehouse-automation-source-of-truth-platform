@@ -7,3 +7,6 @@ data/bronze/
 data/silver/
 data/gold/
 data/state/
+data/benchmark/
+data/benchmark-source-raw/
+metrics/bench-temp/

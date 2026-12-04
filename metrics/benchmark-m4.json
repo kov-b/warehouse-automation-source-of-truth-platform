@@ -1,0 +1,266 @@
+{
+  "baseline_mode": {
+    "first_run": {
+      "bronze_new_rows": 20000,
+      "bronze_total_rows": 20000,
+      "bronze_updates_on_existing_keys": 0,
+      "data_quality": {
+        "accepted_rows_from_new_files": 20000,
+        "expected_rows_from_new_files": 20000,
+        "rejected_rows_from_new_files": 0
+      },
+      "gold_total_rows": 20,
+      "invalid_records_skipped": 0,
+      "latency_seconds": 0.1946,
+      "optimization_mode": "baseline",
+      "quality_checks": {
+        "checks": {
+          "completeness": {
+            "failed": false,
+            "missing_by_field": {
+              "event_date": 0,
+              "event_id": 0,
+              "event_ts": 0,
+              "event_type": 0,
+              "facility_id": 0,
+              "line_id": 0,
+              "machine_id": 0,
+              "status": 0,
+              "units": 0
+            },
+            "missing_rows": 0
+          },
+          "schema_validation": {
+            "failed": false,
+            "invalid_rows": 0,
+            "valid_rows": 20000,
+            "validated_rows": 20000
+          },
+          "uniqueness_event_id": {
+            "duplicate_event_ids_bronze": 0,
+            "duplicate_event_ids_incoming": 0,
+            "duplicate_event_ids_silver": 0,
+            "failed": false
+          }
+        },
+        "failed_checks": [],
+        "status": "passed"
+      },
+      "raw_files_considered": 4,
+      "raw_files_skipped_no_change": 0,
+      "run_started_at_utc": "2026-12-04T22:28:13.566941+00:00",
+      "run_status": "passed",
+      "run_type": "incremental",
+      "security_metrics": {
+        "operator_masking_coverage_pct": 100.0,
+        "silver_rows_with_masked_operator_id": 20000,
+        "silver_rows_with_masked_sku_id": 20000,
+        "silver_total_rows": 20000,
+        "sku_masking_coverage_pct": 100.0
+      },
+      "silver_total_rows": 20000,
+      "silver_updates_on_existing_keys": 0,
+      "throughput_rows_per_second": 102781.08
+    },
+    "second_run_no_change": {
+      "bronze_new_rows": 20000,
+      "bronze_total_rows": 20000,
+      "bronze_updates_on_existing_keys": 20000,
+      "data_quality": {
+        "accepted_rows_from_new_files": 20000,
+        "expected_rows_from_new_files": 20000,
+        "rejected_rows_from_new_files": 0
+      },
+      "gold_total_rows": 20,
+      "invalid_records_skipped": 0,
+      "latency_seconds": 0.2965,
+      "optimization_mode": "baseline",
+      "quality_checks": {
+        "checks": {
+          "completeness": {
+            "failed": false,
+            "missing_by_field": {
+              "event_date": 0,
+              "event_id": 0,
+              "event_ts": 0,
+              "event_type": 0,
+              "facility_id": 0,
+              "line_id": 0,
+              "machine_id": 0,
+              "status": 0,
+              "units": 0
+            },
+            "missing_rows": 0
+          },
+          "schema_validation": {
+            "failed": false,
+            "invalid_rows": 0,
+            "valid_rows": 20000,
+            "validated_rows": 20000
+          },
+          "uniqueness_event_id": {
+            "duplicate_event_ids_bronze": 0,
+            "duplicate_event_ids_incoming": 0,
+            "duplicate_event_ids_silver": 0,
+            "failed": false
+          }
+        },
+        "failed_checks": [],
+        "status": "passed"
+      },
+      "raw_files_considered": 4,
+      "raw_files_skipped_no_change": 0,
+      "run_started_at_utc": "2026-12-04T22:28:14.349323+00:00",
+      "run_status": "passed",
+      "run_type": "incremental",
+      "security_metrics": {
+        "operator_masking_coverage_pct": 100.0,
+        "silver_rows_with_masked_operator_id": 20000,
+        "silver_rows_with_masked_sku_id": 20000,
+        "silver_total_rows": 20000,
+        "sku_masking_coverage_pct": 100.0
+      },
+      "silver_total_rows": 20000,
+      "silver_updates_on_existing_keys": 20000,
+      "throughput_rows_per_second": 67458.3
+    }
+  },
+  "benchmark_generated_at_utc": "2026-12-04T22:28:16.725895+00:00",
+  "cost_estimate_per_million_rows_usd": {
+    "baseline_first_run": 0.000595,
+    "baseline_second_run_no_change": 0.000906,
+    "optimized_first_run": 0.000619,
+    "optimized_second_run_no_change": 0.000381
+  },
+  "dataset": {
+    "partitions": 4,
+    "rows": 20000
+  },
+  "optimized_mode": {
+    "first_run": {
+      "bronze_new_rows": 20000,
+      "bronze_total_rows": 20000,
+      "bronze_updates_on_existing_keys": 0,
+      "data_quality": {
+        "accepted_rows_from_new_files": 20000,
+        "expected_rows_from_new_files": 20000,
+        "rejected_rows_from_new_files": 0
+      },
+      "gold_total_rows": 20,
+      "invalid_records_skipped": 0,
+      "latency_seconds": 0.2025,
+      "optimization_mode": "optimized",
+      "quality_checks": {
+        "checks": {
+          "completeness": {
+            "failed": false,
+            "missing_by_field": {
+              "event_date": 0,
+              "event_id": 0,
+              "event_ts": 0,
+              "event_type": 0,
+              "facility_id": 0,
+              "line_id": 0,
+              "machine_id": 0,
+              "status": 0,
+              "units": 0
+            },
+            "missing_rows": 0
+          },
+          "schema_validation": {
+            "failed": false,
+            "invalid_rows": 0,
+            "valid_rows": 20000,
+            "validated_rows": 20000
+          },
+          "uniqueness_event_id": {
+            "duplicate_event_ids_bronze": 0,
+            "duplicate_event_ids_incoming": 0,
+            "duplicate_event_ids_silver": 0,
+            "failed": false
+          }
+        },
+        "failed_checks": [],
+        "status": "passed"
+      },
+      "raw_files_considered": 4,
+      "raw_files_skipped_no_change": 0,
+      "run_started_at_utc": "2026-12-04T22:28:15.236056+00:00",
+      "run_status": "passed",
+      "run_type": "incremental",
+      "security_metrics": {
+        "operator_masking_coverage_pct": 100.0,
+        "silver_rows_with_masked_operator_id": 20000,
+        "silver_rows_with_masked_sku_id": 20000,
+        "silver_total_rows": 20000,
+        "sku_masking_coverage_pct": 100.0
+      },
+      "silver_total_rows": 20000,
+      "silver_updates_on_existing_keys": 0,
+      "throughput_rows_per_second": 98777.89
+    },
+    "second_run_no_change": {
+      "bronze_new_rows": 0,
+      "bronze_total_rows": 20000,
+      "bronze_updates_on_existing_keys": 0,
+      "data_quality": {
+        "accepted_rows_from_new_files": 0,
+        "expected_rows_from_new_files": 0,
+        "rejected_rows_from_new_files": 0
+      },
+      "gold_total_rows": 20,
+      "invalid_records_skipped": 0,
+      "latency_seconds": 0.1246,
+      "optimization_mode": "optimized",
+      "quality_checks": {
+        "checks": {
+          "completeness": {
+            "failed": false,
+            "missing_by_field": {
+              "event_date": 0,
+              "event_id": 0,
+              "event_ts": 0,
+              "event_type": 0,
+              "facility_id": 0,
+              "line_id": 0,
+              "machine_id": 0,
+              "status": 0,
+              "units": 0
+            },
+            "missing_rows": 0
+          },
+          "schema_validation": {
+            "failed": false,
+            "invalid_rows": 0,
+            "valid_rows": 20000,
+            "validated_rows": 20000
+          },
+          "uniqueness_event_id": {
+            "duplicate_event_ids_bronze": 0,
+            "duplicate_event_ids_incoming": 0,
+            "duplicate_event_ids_silver": 0,
+            "failed": false
+          }
+        },
+        "failed_checks": [],
+        "status": "passed"
+      },
+      "raw_files_considered": 4,
+      "raw_files_skipped_no_change": 4,
+      "run_started_at_utc": "2026-12-04T22:28:16.015679+00:00",
+      "run_status": "passed",
+      "run_type": "incremental",
+      "security_metrics": {
+        "operator_masking_coverage_pct": 100.0,
+        "silver_rows_with_masked_operator_id": 20000,
+        "silver_rows_with_masked_sku_id": 20000,
+        "silver_total_rows": 20000,
+        "sku_masking_coverage_pct": 100.0
+      },
+      "silver_total_rows": 20000,
+      "silver_updates_on_existing_keys": 0,
+      "throughput_rows_per_second": 0.0
+    }
+  },
+  "second_run_no_change_speedup_x": 2.38
+}

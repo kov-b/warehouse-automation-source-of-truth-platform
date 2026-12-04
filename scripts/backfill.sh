@@ -19,5 +19,6 @@ END_DATE="$2"
   --data-root data \
   --metrics-path metrics/baseline-latest.json \
   --history-path metrics/run-history.jsonl \
+  --optimization-mode optimized \
   --start-date "$START_DATE" \
   --end-date "$END_DATE"

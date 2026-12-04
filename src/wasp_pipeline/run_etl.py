@@ -24,6 +24,12 @@ def main() -> None:
     parser.add_argument("--start-date", default=None, help="Backfill start date (YYYY-MM-DD)")
     parser.add_argument("--end-date", default=None, help="Backfill end date (YYYY-MM-DD)")
     parser.add_argument(
+        "--optimization-mode",
+        choices=["baseline", "optimized"],
+        default="optimized",
+        help="Execution strategy for performance benchmarking and tuning.",
+    )
+    parser.add_argument(
         "--allow-quality-warnings",
         action="store_true",
         help="Do not fail non-zero when quality checks fail.",
@@ -40,6 +46,7 @@ def main() -> None:
         backfill_start=_parse_date(args.start_date),
         backfill_end=_parse_date(args.end_date),
         fail_on_quality=not args.allow_quality_warnings,
+        optimization_mode=args.optimization_mode,
     )
     print(json.dumps(metrics, indent=2, sort_keys=True))
 

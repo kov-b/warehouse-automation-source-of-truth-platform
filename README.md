@@ -35,6 +35,7 @@ src/wasp_ingestion/        Ingestion and validation code
 make bootstrap
 make ingest-sample
 make run-etl
+make benchmark
 ```
 
 This will validate sample events against `contracts/raw_events.schema.json` and write valid rows into:
@@ -50,6 +51,7 @@ Then incremental ETL will produce:
 - `metrics/run-history.jsonl`
 - `metrics/quality-latest.json`
 - `metrics/security-latest.json`
+- `metrics/benchmark-m4.json`
 
 ## Milestone 2 behavior (incremental, idempotent, retry-safe)
 
@@ -72,11 +74,19 @@ Then incremental ETL will produce:
   - `docs/access-role-matrix.md`
   - `docs/milestone-3-quality-security.md`
 
+## Milestone 4 performance and cost optimization
+
+- **Optimization strategy modes:** baseline vs optimized ETL execution.
+- **Partition/distribution simulation:** benchmark dataset generated across multiple ingestion-date partitions.
+- **Benchmark script:** `scripts/run_benchmark.sh [rows] [partitions]`
+- **Benchmark documentation:** `docs/milestone-4-performance-cost.md`
+
 ## Orchestrator-friendly entrypoints
 
 ```bash
 scripts/run_incremental_etl.sh
 scripts/backfill.sh 2026-12-01 2026-12-04
+scripts/run_benchmark.sh 20000 4
 ```
 
 Equivalent Make targets:
@@ -84,6 +94,7 @@ Equivalent Make targets:
 ```bash
 make run-etl
 make backfill START_DATE=2026-12-01 END_DATE=2026-12-04
+make benchmark
 ```
 
 ## Core design principles
@@ -95,6 +106,5 @@ make backfill START_DATE=2026-12-01 END_DATE=2026-12-04
 
 ## Planned next milestones
 
-- Milestone 4: Performance and cost benchmarks
 - Milestone 5: Curated marts and trusted business metrics
 - Milestone 6: Monitoring, SLOs, and incident runbooks

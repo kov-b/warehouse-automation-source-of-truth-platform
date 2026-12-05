@@ -2,7 +2,7 @@
 
 WASP is a production-style data engineering platform for warehouse automation and packaging analytics. It demonstrates end-to-end ownership of ingestion, incremental ETL/ELT, data quality and governance controls, performance benchmarking, consumer-ready KPIs, and operational readiness artifacts.
 
-This repository is a public proof-of-work project aligned to Data Engineer responsibilities commonly expected in warehouse automation and packaging innovation roles.
+Everything runs locally on synthetic sample data with only `jsonschema` as a dependency.
 
 ## Why this project exists
 
@@ -40,7 +40,7 @@ Warehouse and packaging systems generate heterogeneous event streams (telemetry,
 - **Contract-first ingestion** with JSON Schema validation (`contracts/raw_events.schema.json`)
 - **Incremental bronze/silver/gold ETL** with file-hash manifest tracking and `event_id` upserts
 - **Retry-safe/idempotent execution** and date-window backfill commands
-- **Automated quality gates** (completeness, uniqueness, schema validation summary) with fail-fast behavior
+- **Write-audit-publish quality gate** (completeness, uniqueness, schema validation): every layer is built in memory and written only if the gate passes, so a failed run publishes nothing and the rejected file is checked again next run
 - **Governance controls** including PII policy docs, access role matrix, and curated masking fields
 - **Performance/cost benchmarking** with baseline vs optimized modes
 - **Consumer analytics layer** with trusted SQL KPI logic and machine-readable KPI summary
@@ -59,6 +59,15 @@ src/wasp_ingestion/        Raw ingestion + schema validation
 src/wasp_pipeline/         Incremental ETL, quality, analytics, benchmark
 .github/                   PR/issue templates and CI workflow
 ```
+
+## Tests
+
+```bash
+pip install -r requirements.txt pytest
+pytest -q
+```
+
+The tests cover layer builds and masking, no-change reruns, upserts on `event_id`, backfill windows, the quality gate blocking publish, contract rejection at ingestion, and KPI math.
 
 ## Quickstart
 
@@ -114,28 +123,16 @@ Values below are from committed repository artifacts and represent local/demo ru
 | First-load baseline | Throughput | 1384.32 rows/sec | `metrics/baseline-first-load.json` |
 | Quality | Accepted / rejected | 3 / 0 | `metrics/baseline-first-load.json` |
 | Security | Masking coverage | 100% operator + 100% sku | `metrics/baseline-first-load.json` |
-| Benchmark (20k rows / 4 partitions) | No-change rerun speedup | 2.38x (optimized vs baseline) | `metrics/benchmark-m4.json` |
+| Benchmark (20k rows / 4 partitions) | No-change rerun speedup | 2.38x (optimized vs baseline; ETL latency, gate timed separately) | `metrics/benchmark-m4.json` |
 | Cost estimate | No-change cost / 1M rows | $0.000906 → $0.000381 | `metrics/benchmark-m4.json` |
 | Consumer KPIs | Throughput / defect / downtime | 43 / 0.3333 / 0.3333 | `metrics/kpi-summary.json` |
 
 ## Roadmap
 
-- Expand unit/integration tests beyond CI smoke checks
 - Add CI/release badges after release workflow stabilizes
 - Broaden KPI catalog and warehouse-dialect SQL packs
 - Integrate orchestrator DAG packaging (Airflow/Prefect/Dagster)
 - Harden cloud deployment patterns (object storage + warehouse backends)
-
-## Amazon Data Engineer role fit
-
-This project is intentionally mapped to core Data Engineer expectations for warehouse automation and packaging analytics:
-
-- End-to-end pipeline ownership (ingestion → curated marts → KPI serving)
-- SQL + Python transformation and modeling patterns
-- Source-of-truth dataset design with contracts and quality gates
-- Reliability and operational excellence (SLOs, alerts, runbooks)
-- Performance and cost-aware optimization with measurable before/after results
-- Governance-minded design (masking, access matrix, PII policy)
 
 ## License
 

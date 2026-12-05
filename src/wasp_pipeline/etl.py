@@ -11,6 +11,11 @@ from src.wasp_pipeline.quality import run_quality_checks
 from src.wasp_pipeline.storage import read_json, read_jsonl, write_json, write_jsonl
 
 
+SILVER_SOURCE_FIELDS = frozenset(
+    {"event_id", "event_ts", "facility_id", "line_id", "machine_id", "event_type", "sku_id", "units", "status"}
+)
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as infile:
@@ -42,6 +47,66 @@ def _upsert_by_key(existing_rows: List[dict], new_rows: List[dict], key: str) ->
             updates += 1
         merged[row[key]] = row
     return list(merged.values()), updates
+
+
+def _silver_row(row: dict) -> dict:
+    event_ts = row["event_ts"]
+    event_dt = datetime.fromisoformat(event_ts.replace("Z", "+00:00"))
+    return {
+        "event_id": row["event_id"],
+        "event_ts": event_ts,
+        "event_date": event_dt.date().isoformat(),
+        "event_hour_utc": event_dt.strftime("%Y-%m-%dT%H:00:00Z"),
+        "facility_id": row["facility_id"],
+        "line_id": row["line_id"],
+        "machine_id": row["machine_id"],
+        "event_type": row["event_type"],
+        # Keep masked SKU token in curated layer as a governance example.
+        "sku_id_masked": f"sku***{row['sku_id'][-2:]}",
+        "units": row["units"],
+        "status": row["status"],
+        "error_code": row.get("error_code"),
+        "operator_id_masked": (
+            f"op***{str(row.get('operator_id_hashed') or '')[-4:]}"
+            if row.get("operator_id_hashed")
+            else None
+        ),
+        "is_defect": 1 if row["event_type"] == "defect_event" else 0,
+        "is_downtime_event": 1 if row["event_type"] in {"downtime_start", "downtime_end"} else 0,
+    }
+
+
+def _gold_rows(silver_rows: List[dict]) -> List[dict]:
+    """Rebuild gold deterministically from silver to avoid partial-aggregation drift."""
+    aggregates: Dict[str, dict] = defaultdict(
+        lambda: {
+            "event_date": "",
+            "facility_id": "",
+            "line_id": "",
+            "throughput_units": 0,
+            "defect_events": 0,
+            "downtime_events": 0,
+            "total_events": 0,
+            "defect_rate": 0.0,
+        }
+    )
+    for row in silver_rows:
+        key = f"{row['event_date']}|{row['facility_id']}|{row['line_id']}"
+        target = aggregates[key]
+        target["event_date"] = row["event_date"]
+        target["facility_id"] = row["facility_id"]
+        target["line_id"] = row["line_id"]
+        target["throughput_units"] += int(row["units"])
+        target["defect_events"] += int(row["is_defect"])
+        target["downtime_events"] += int(row["is_downtime_event"])
+        target["total_events"] += 1
+    rows = []
+    for key in sorted(aggregates):
+        row = aggregates[key]
+        if row["total_events"] > 0:
+            row["defect_rate"] = round(row["defect_events"] / row["total_events"], 4)
+        rows.append(row)
+    return rows
 
 
 def run_incremental_etl(
@@ -100,90 +165,45 @@ def run_incremental_etl(
             new_bronze_rows.append(row)
         processed_files[manifest_key] = file_hash
 
+    # Build every layer in memory first. Nothing is written until the quality gate decides,
+    # so a failed run leaves bronze, silver, gold, and the file manifest as they were, and a
+    # rejected file is read and checked again on the next run.
     bronze_merged, bronze_updates = _upsert_by_key(bronze_existing, new_bronze_rows, "event_id")
-    write_jsonl(bronze_path, sorted(bronze_merged, key=lambda row: row["event_id"]))
-    write_json(bronze_manifest_path, {"processed_files": processed_files})
 
     silver_updates = 0
-    gold_rows: List[dict] = read_jsonl(gold_path)
+    gold_rows: List[dict] = gold_existing
     silver_merged = silver_existing
     should_rebuild_curated = bool(new_bronze_rows) or optimization_mode == "baseline"
     if should_rebuild_curated:
-        silver_new_rows: List[dict] = []
-        for row in bronze_merged:
-            event_ts = row["event_ts"]
-            event_dt = datetime.fromisoformat(event_ts.replace("Z", "+00:00"))
-            silver_new_rows.append(
-                {
-                    "event_id": row["event_id"],
-                    "event_ts": event_ts,
-                    "event_date": event_dt.date().isoformat(),
-                    "event_hour_utc": event_dt.strftime("%Y-%m-%dT%H:00:00Z"),
-                    "facility_id": row["facility_id"],
-                    "line_id": row["line_id"],
-                    "machine_id": row["machine_id"],
-                    "event_type": row["event_type"],
-                    # Keep masked SKU token in curated layer as a governance example.
-                    "sku_id_masked": f"sku***{row['sku_id'][-2:]}",
-                    "units": row["units"],
-                    "status": row["status"],
-                    "error_code": row.get("error_code"),
-                    "operator_id_masked": (
-                        f"op***{str(row.get('operator_id_hashed') or '')[-4:]}"
-                        if row.get("operator_id_hashed")
-                        else None
-                    ),
-                    "is_defect": 1 if row["event_type"] == "defect_event" else 0,
-                    "is_downtime_event": 1 if row["event_type"] in {"downtime_start", "downtime_end"} else 0,
-                }
-            )
-
+        # Rows missing a field silver needs cannot be curated; schema validation on bronze
+        # reports them, so the gate fails cleanly instead of the build raising KeyError.
+        silver_new_rows = [_silver_row(row) for row in bronze_merged if SILVER_SOURCE_FIELDS <= row.keys()]
         silver_merged, silver_updates = _upsert_by_key(silver_existing, silver_new_rows, "event_id")
-        write_jsonl(silver_path, sorted(silver_merged, key=lambda row: row["event_id"]))
+        gold_rows = _gold_rows(silver_merged)
 
-        gold_aggregates: Dict[str, dict] = defaultdict(
-            lambda: {
-                "event_date": "",
-                "facility_id": "",
-                "line_id": "",
-                "throughput_units": 0,
-                "defect_events": 0,
-                "downtime_events": 0,
-                "total_events": 0,
-                "defect_rate": 0.0,
-            }
-        )
-        for row in silver_merged:
-            key = f"{row['event_date']}|{row['facility_id']}|{row['line_id']}"
-            target = gold_aggregates[key]
-            target["event_date"] = row["event_date"]
-            target["facility_id"] = row["facility_id"]
-            target["line_id"] = row["line_id"]
-            target["throughput_units"] += int(row["units"])
-            target["defect_events"] += int(row["is_defect"])
-            target["downtime_events"] += int(row["is_downtime_event"])
-            target["total_events"] += 1
-
-        gold_rows = []
-        for key in sorted(gold_aggregates.keys()):
-            row = gold_aggregates[key]
-            if row["total_events"] > 0:
-                row["defect_rate"] = round(row["defect_events"] / row["total_events"], 4)
-            gold_rows.append(row)
-
-        # Gold is rebuilt deterministically from silver each run to avoid partial-aggregation drift.
-        del gold_existing
-        write_jsonl(gold_path, gold_rows)
-
-    elapsed_seconds = time.perf_counter() - run_started
-    bronze_new = len(new_bronze_rows)
-    throughput_rows_per_second = round(bronze_new / elapsed_seconds, 2) if elapsed_seconds > 0 else 0.0
+    gate_started = time.perf_counter()
     quality_results = run_quality_checks(
         incoming_rows=new_bronze_rows,
         bronze_rows=bronze_merged,
         silver_rows=silver_merged,
         raw_schema_validator=build_validator(schema_path),
     )
+    gate_seconds = time.perf_counter() - gate_started
+    quality_failed = quality_results["status"] == "failed"
+    publish = not (fail_on_quality and quality_failed)
+    if publish:
+        write_jsonl(bronze_path, sorted(bronze_merged, key=lambda row: row["event_id"]))
+        write_json(bronze_manifest_path, {"processed_files": processed_files})
+        if should_rebuild_curated:
+            write_jsonl(silver_path, sorted(silver_merged, key=lambda row: row["event_id"]))
+            write_jsonl(gold_path, gold_rows)
+
+    total_seconds = time.perf_counter() - run_started
+    # latency_seconds keeps its earlier meaning (read, transform, write) so benchmarks stay
+    # comparable; the gate's own cost is reported separately.
+    elapsed_seconds = total_seconds - gate_seconds
+    bronze_new = len(new_bronze_rows)
+    throughput_rows_per_second = round(bronze_new / elapsed_seconds, 2) if elapsed_seconds > 0 else 0.0
     security_metrics = {
         "silver_rows_with_masked_operator_id": sum(
             1 for row in silver_merged if row.get("operator_id_masked")
@@ -227,6 +247,8 @@ def run_incremental_etl(
         "gold_total_rows": len(gold_rows),
         "invalid_records_skipped": invalid_records,
         "latency_seconds": round(elapsed_seconds, 4),
+        "quality_gate_seconds": round(gate_seconds, 4),
+        "total_seconds": round(total_seconds, 4),
         "throughput_rows_per_second": throughput_rows_per_second,
         "data_quality": {
             "expected_rows_from_new_files": bronze_new + invalid_records,
@@ -236,6 +258,7 @@ def run_incremental_etl(
         "quality_checks": quality_results,
         "security_metrics": security_metrics,
         "optimization_mode": optimization_mode,
+        "published": publish,
     }
 
     if fail_on_quality:
